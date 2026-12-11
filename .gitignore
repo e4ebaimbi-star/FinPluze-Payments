@@ -1,1 +1,31 @@
+# Environment variables and secrets
 .env
+.env.*
+!.env.example
+
+# Python
+__pycache__/
+*.py[cod]
+*.pyo
+.pytest_cache/
+.venv/
+venv/
+
+# Terraform
+.terraform/
+*.tfstate
+*.tfstate.*
+*.tfplan
+crash.log
+crash.*.log
+*.log
+tfplan
+provider-schema.json
+*.pem
+terraform.tfvars
+
+# IDE and operating system
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db

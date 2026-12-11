@@ -3,10 +3,15 @@ import sys
 import logging
 import uuid
 from datetime import datetime
-from typing import List, Optional
-from fastapi import FastAPI, HTTPException, status
+from typing import Optional
+from fastapi import FastAPI, HTTPException, Depends
 from fastapi.responses import HTMLResponse
 from pydantic import BaseModel, Field
+from sqlalchemy.orm import Session
+from pwdlib import PasswordHash
+
+from database import engine, get_db
+from models import Base, User, Transaction
 
 # IMPORT DOTENV TO READ THE .env FILE
 from dotenv import load_dotenv
@@ -21,6 +26,16 @@ logging.basicConfig(
     format='{"timestamp": "%(asctime)s", "level": "%(levelname)s", "message": "%(message)s"}'
 )
 logger = logging.getLogger("finpulze-engine")
+# Password hashing using Argon2
+password_hash = PasswordHash.recommended()
+
+
+def hash_password(password: str) -> str:
+    return password_hash.hash(password)
+
+
+def verify_password(password: str, hashed_password: str) -> bool:
+    return password_hash.verify(password, hashed_password)
 
 # 3. STRICT SECRET PULLING (NO HARDCODING ALLOWED)
 DATABASE_URL = os.getenv("DATABASE_URL")
@@ -33,6 +48,11 @@ if not DATABASE_URL or not PAYMENT_GATEWAY_SECRET:
     sys.exit(1)
 
 app = FastAPI(title="FinPulze Global Payments", version="1.2.0")
+# Create database tables if they do not already exist
+@app.on_event("startup")
+def create_database_tables():
+    Base.metadata.create_all(bind=engine)
+    logger.info("Database tables verified successfully.")
 
 # 4. In-memory storage & 13 Global Exchange Rates (Base NGN)
 EXCHANGE_RATES = {
@@ -56,9 +76,6 @@ CURRENCY_SYMBOLS = {
     "CAD": "C$", "AUD": "A$", "ZAR": "R", "KRW": "₩", "CNY": "¥",
     "JPY": "¥", "KES": "KSh", "INR": "₹"
 }
-
-USERS_DB = {}
-TRANSACTIONS_DB = []
 
 # --- STRICT PYDANTIC SCHEMAS ---
 class AuthRequest(BaseModel):
@@ -89,110 +106,264 @@ def health_check():
     return {"status": "healthy", "service": "finpulze-engine", "secrets_injected": PAYMENT_GATEWAY_SECRET != "dummy_secret_key"}
 
 @app.post("/api/v1/auth/signup")
-def signup(payload: AuthRequest):
-    if payload.email in USERS_DB:
-        raise HTTPException(status_code=400, detail="Account already exists. Please sign in.")
-    
-    account_no = f"01{uuid.uuid4().int % 100000000:08d}"
-    # Standardize welcome bonus to $100 equivalent
-    welcome_bonus_ngn = 150000.0
-    starting_balance = welcome_bonus_ngn / EXCHANGE_RATES.get(payload.currency, 1.0)
+def signup(payload: AuthRequest, db: Session = Depends(get_db)):
+    existing_user = db.query(User).filter(
+        User.email == payload.email
+    ).first()
 
-    new_user = {
-        "full_name": payload.full_name,
-        "email": payload.email,
-        "password": payload.password,
-        "account_number": account_no,
-        "balance": starting_balance,  
-        "currency": payload.currency
+    if existing_user:
+        raise HTTPException(
+            status_code=400,
+            detail="Account already exists. Please sign in."
+        )
+
+    currency = payload.currency.upper()
+
+    if currency not in EXCHANGE_RATES:
+        raise HTTPException(
+            status_code=400,
+            detail="Unsupported currency."
+        )
+
+    account_no = f"01{uuid.uuid4().int % 100000000:08d}"
+
+    welcome_bonus_ngn = 150000.0
+    starting_balance = welcome_bonus_ngn / EXCHANGE_RATES[currency]
+
+    new_user = User(
+        full_name=payload.full_name or "Demo User",
+        email=payload.email,
+        password_hash=hash_password(payload.password),
+        account_number=account_no,
+        balance=starting_balance,
+        currency=currency
+    )
+
+    try:
+        db.add(new_user)
+        db.commit()
+        db.refresh(new_user)
+    except Exception:
+        db.rollback()
+        logger.exception("Unable to create user account.")
+        raise HTTPException(
+            status_code=500,
+            detail="Unable to create account."
+        )
+
+    logger.info(
+        f"New international account created: {new_user.email}"
+    )
+
+    return {
+        "full_name": new_user.full_name,
+        "email": new_user.email,
+        "account_number": new_user.account_number,
+        "balance": new_user.balance,
+        "currency": new_user.currency
     }
-    USERS_DB[payload.email] = new_user
-    logger.info(f"New international account created: {payload.email} | Currency: {payload.currency}")
-    return new_user
 
 @app.post("/api/v1/auth/login")
-def login(payload: AuthRequest):
-    user = USERS_DB.get(payload.email)
-    if not user or user["password"] != payload.password:
-        raise HTTPException(status_code=401, detail="Invalid email or password")
-    return user
+def login(payload: AuthRequest, db: Session = Depends(get_db)):
+    user = db.query(User).filter(
+        User.email == payload.email
+    ).first()
+
+    if not user or not verify_password(
+        payload.password,
+        user.password_hash
+    ):
+        raise HTTPException(
+            status_code=401,
+            detail="Invalid email or password"
+        )
+
+    return {
+        "full_name": user.full_name,
+        "email": user.email,
+        "account_number": user.account_number,
+        "balance": user.balance,
+        "currency": user.currency
+    }
+
+
 
 @app.put("/api/v1/profile")
-def update_profile(payload: ProfileUpdateRequest):
-    user = USERS_DB.get(payload.email)
-    if not user:
-        raise HTTPException(status_code=404, detail="Account not found")
-    
-    old_curr = user["currency"]
-    new_curr = payload.currency
-    if old_curr != new_curr and new_curr in EXCHANGE_RATES:
-        base_ngn_balance = user["balance"] * EXCHANGE_RATES[old_curr]
-        user["balance"] = base_ngn_balance / EXCHANGE_RATES[new_curr]
-        user["currency"] = new_curr
+def update_profile(
+    payload: ProfileUpdateRequest,
+    db: Session = Depends(get_db)
+):
+    user = db.query(User).filter(
+        User.email == payload.email
+    ).first()
 
-    user["full_name"] = payload.full_name
-    logger.info(f"Profile updated for {payload.email} to currency {new_curr}")
-    return user
+    if not user:
+        raise HTTPException(
+            status_code=404,
+            detail="Account not found"
+        )
+
+    new_currency = payload.currency.upper()
+
+    if new_currency not in EXCHANGE_RATES:
+        raise HTTPException(
+            status_code=400,
+            detail="Unsupported currency."
+        )
+
+    old_currency = user.currency
+
+    if old_currency != new_currency:
+        base_ngn_balance = (
+            user.balance * EXCHANGE_RATES[old_currency]
+        )
+        user.balance = (
+            base_ngn_balance / EXCHANGE_RATES[new_currency]
+        )
+        user.currency = new_currency
+
+    user.full_name = payload.full_name
+
+    try:
+        db.commit()
+        db.refresh(user)
+    except Exception:
+        db.rollback()
+        logger.exception("Unable to update profile.")
+        raise HTTPException(
+            status_code=500,
+            detail="Unable to update profile."
+        )
+
+    logger.info(f"Profile updated for {user.email}")
+
+    return {
+        "full_name": user.full_name,
+        "email": user.email,
+        "account_number": user.account_number,
+        "balance": user.balance,
+        "currency": user.currency
+    }
+
+
 
 @app.get("/api/v1/wallet")
-def get_wallet(email: str):
-    user = USERS_DB.get(email)
+def get_wallet(email: str, db: Session = Depends(get_db)):
+    user = db.query(User).filter(
+        User.email == email
+    ).first()
+
     if not user:
-        raise HTTPException(status_code=404, detail="User account not found")
-    return {"user": user, "symbol": CURRENCY_SYMBOLS.get(user["currency"], "")}
+        raise HTTPException(
+            status_code=404,
+            detail="User account not found"
+        )
+
+    return {
+        "user": {
+            "full_name": user.full_name,
+            "email": user.email,
+            "account_number": user.account_number,
+            "balance": user.balance,
+            "currency": user.currency
+        },
+        "symbol": CURRENCY_SYMBOLS.get(user.currency, "")
+    }
+
+
 
 @app.get("/api/v1/transactions")
-def get_transactions(email: str):
-    return [tx for tx in TRANSACTIONS_DB if tx["owner"] == email]
+def get_transactions(email: str, db: Session = Depends(get_db)):
+    user = db.query(User).filter(
+        User.email == email
+    ).first()
+
+    if not user:
+        raise HTTPException(
+            status_code=404,
+            detail="User account not found"
+        )
+
+    transactions = (
+        db.query(Transaction)
+        .filter(Transaction.owner_id == user.id)
+        .order_by(Transaction.timestamp.desc())
+        .all()
+    )
+
+    return [
+        {
+            "id": tx.transaction_id,
+            "owner": user.email,
+            "type": tx.type,
+            "description": tx.description,
+            "amount": tx.amount,
+            "currency": tx.currency,
+            "symbol": CURRENCY_SYMBOLS.get(tx.currency, ""),
+            "counterparty": tx.counterparty,
+            "timestamp": tx.timestamp.strftime("%d %b, %I:%M %p"),
+            "status": tx.status
+        }
+        for tx in transactions
+    ]
+
+
 
 @app.post("/api/v1/wallet/fund")
-def fund_wallet(payload: FundWalletRequest):
-    user = USERS_DB.get(payload.email)
-    if not user:
-        raise HTTPException(status_code=404, detail="Account not found")
-    
-    user["balance"] += payload.amount
-    tx_id = f"tx_{uuid.uuid4().hex[:12]}"
-    record = {
-        "id": tx_id,
-        "owner": payload.email,
-        "type": "credit",
-        "description": "Card Deposit",
-        "amount": payload.amount,
-        "currency": user["currency"],
-        "symbol": CURRENCY_SYMBOLS.get(user["currency"], ""),
-        "counterparty": "Payment Gateway",
-        "timestamp": datetime.now().strftime("%d %b, %I:%M %p"),
-        "status": "SUCCESSFUL"
-    }
-    TRANSACTIONS_DB.insert(0, record)
-    return {"message": "Wallet funded", "new_balance": user["balance"], "transaction": record}
+def fund_wallet(
+    payload: FundWalletRequest,
+    db: Session = Depends(get_db)
+):
+    user = db.query(User).filter(
+        User.email == payload.email
+    ).with_for_update().first()
 
-@app.post("/api/v1/wallet/transfer")
-def transfer_funds(payload: TransferRequest):
-    sender = USERS_DB.get(payload.sender_email)
-    if not sender:
-        raise HTTPException(status_code=404, detail="Sender not found")
-    
-    if sender["balance"] < payload.amount:
-        raise HTTPException(status_code=400, detail="Insufficient wallet balance")
-    
-    sender["balance"] -= payload.amount
-    tx_id = f"tx_{uuid.uuid4().hex[:12]}"
-    record = {
-        "id": tx_id,
-        "owner": payload.sender_email,
-        "type": "debit",
-        "description": payload.narration,
-        "amount": payload.amount,
-        "currency": sender["currency"],
-        "symbol": CURRENCY_SYMBOLS.get(sender["currency"], ""),
-        "counterparty": f"{payload.recipient_account} ({payload.recipient_bank})",
-        "timestamp": datetime.now().strftime("%d %b, %I:%M %p"),
-        "status": "SUCCESSFUL"
+    if not user:
+        raise HTTPException(
+            status_code=404,
+            detail="Account not found"
+        )
+
+    user.balance += payload.amount
+
+    record = Transaction(
+        transaction_id=f"tx_{uuid.uuid4().hex[:12]}",
+        owner_id=user.id,
+        type="credit",
+        description="Demo Wallet Deposit",
+        amount=payload.amount,
+        currency=user.currency,
+        counterparty="Demo Payment Gateway",
+        status="SUCCESSFUL"
+    )
+
+    try:
+        db.add(record)
+        db.commit()
+        db.refresh(user)
+        db.refresh(record)
+    except Exception:
+        db.rollback()
+        logger.exception("Wallet funding operation failed.")
+        raise HTTPException(
+            status_code=500,
+            detail="Unable to complete wallet funding."
+        )
+
+    return {
+        "message": "Demo wallet funded",
+        "new_balance": user.balance,
+        "transaction": {
+            "id": record.transaction_id,
+            "type": record.type,
+            "amount": record.amount,
+            "currency": record.currency,
+            "symbol": CURRENCY_SYMBOLS.get(record.currency, ""),
+            "status": record.status
+        }
     }
-    TRANSACTIONS_DB.insert(0, record)
-    return {"message": "Transfer successful", "new_balance": sender["balance"]}
+
+
 
 # --- FULL STACK UI WITH DARK/LIGHT THEME ---
 @app.get("/", response_class=HTMLResponse)
