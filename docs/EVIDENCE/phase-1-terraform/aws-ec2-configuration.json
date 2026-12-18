@@ -1,0 +1,25 @@
+[
+    {
+        "InstanceId": "i-063c1de4f966fbb32",
+        "State": "stopped",
+        "InstanceType": "t3.micro",
+        "VpcId": "vpc-02b1afd8fbd5c34eb",
+        "SubnetId": "subnet-0bd15f22ae57da750",
+        "SecurityGroups": [
+            {
+                "GroupId": "sg-03939c302cdde12cd",
+                "GroupName": "finpulze-security-group"
+            }
+        ],
+        "PublicIp": null,
+        "KeyName": "finpulze-key",
+        "MetadataOptions": {
+            "State": "applied",
+            "HttpTokens": "required",
+            "HttpPutResponseHopLimit": 2,
+            "HttpEndpoint": "enabled",
+            "HttpProtocolIpv6": "disabled",
+            "InstanceMetadataTags": "disabled"
+        }
+    }
+]

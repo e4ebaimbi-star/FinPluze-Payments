@@ -1,0 +1,20 @@
+{
+    "InternetGateways": [
+        {
+            "Attachments": [
+                {
+                    "State": "available",
+                    "VpcId": "vpc-02b1afd8fbd5c34eb"
+                }
+            ],
+            "InternetGatewayId": "igw-00eabf81697349144",
+            "OwnerId": "[REDACTED_AWS_ACCOUNT_ID]",
+            "Tags": [
+                {
+                    "Key": "Name",
+                    "Value": "finpulze-internet-gateway"
+                }
+            ]
+        }
+    ]
+}

@@ -1,0 +1,54 @@
+FINPULZE PAYMENTS — GITHUB ACTIONS SECURE TRANSFER WORKFLOW
+
+Phase: 4 — CI/CD and DevSecOps
+
+Implementation:
+Created `.github/workflows/deploy.yml`.
+
+Purpose:
+Establish an initial GitHub Actions workflow for securely transferring application source code from the GitHub repository to the EC2 deployment environment.
+
+Workflow configuration:
+- Workflow name: Deploy FinPluze to EC2.
+- Automatic trigger: Push to the main branch.
+- Manual trigger: workflow_dispatch.
+- Runner: ubuntu-latest.
+- Job: Securely transfer application to EC2.
+- Timeout: 10 minutes.
+- Repository permissions: contents: read.
+- Concurrency: Prevents overlapping deployment transfers.
+
+Security controls:
+1. Uses GitHub Actions Secrets for deployment configuration.
+2. Checks that EC2_HOST, EC2_USER, EC2_SSH_PRIVATE_KEY and EC2_KNOWN_HOSTS are present.
+3. Writes the SSH private key to a temporary file with restricted permissions.
+4. Uses strict SSH host-key verification.
+5. Validates SSH private-key readability using ssh-keygen.
+6. Packages the application directory while excluding environment files, Python caches and virtual environments.
+7. Transfers the compressed application archive using SSH and SCP.
+
+Secret configuration:
+- EC2_SSH_PRIVATE_KEY: Configured in repository Actions Secrets.
+- EC2_HOST: Pending verification and configuration.
+- EC2_USER: Pending configuration.
+- EC2_KNOWN_HOSTS: Pending verified host-key configuration.
+
+Validation performed:
+- Reviewed the workflow configuration.
+- Confirmed the workflow file exists.
+- Ran git diff --check; no whitespace errors were reported. A Windows LF/CRLF warning was observed for infra/main.tf.
+- Actionlint availability was checked using command -v actionlint. No executable was found.
+- Actionlint validation has not been performed.
+- No live GitHub Actions deployment run has been completed.
+
+Current limitations:
+- EC2 connectivity and host-key verification remain untested.
+- The workflow transfers the application archive but does not extract it or rebuild/restart Docker containers.
+- Post-deployment health verification is not yet implemented.
+- The remaining deployment secrets must be configured before execution.
+
+Result:
+Initial GitHub Actions secure code-transfer workflow created and reviewed. Live deployment remains pending.
+
+Evidence integrity:
+This record documents implementation and configuration review only. It does not claim successful EC2 deployment or successful pipeline execution.

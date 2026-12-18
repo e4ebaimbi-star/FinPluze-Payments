@@ -1,0 +1,9 @@
+data.aws_ami.amazon_linux
+data.aws_availability_zones.available
+aws_instance.finpulze_server
+aws_internet_gateway.gateway
+aws_route_table.public_route
+aws_route_table_association.public_association
+aws_security_group.finpulze_sg
+aws_subnet.public_subnet
+aws_vpc.main_network

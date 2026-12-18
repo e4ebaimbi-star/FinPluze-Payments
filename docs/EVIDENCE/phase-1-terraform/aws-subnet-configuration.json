@@ -1,0 +1,36 @@
+{
+    "Subnets": [
+        {
+            "AvailabilityZoneId": "eun1-az1",
+            "MapCustomerOwnedIpOnLaunch": false,
+            "OwnerId": "[REDACTED_AWS_ACCOUNT_ID]",
+            "AssignIpv6AddressOnCreation": false,
+            "Ipv6CidrBlockAssociationSet": [],
+            "Tags": [
+                {
+                    "Key": "Name",
+                    "Value": "finpulze-public-subnet"
+                }
+            ],
+            "SubnetArn": "arn:aws:ec2:eu-north-1:[REDACTED_AWS_ACCOUNT_ID]:subnet/subnet-0bd15f22ae57da750",
+            "EnableDns64": false,
+            "Ipv6Native": false,
+            "PrivateDnsNameOptionsOnLaunch": {
+                "HostnameType": "ip-name",
+                "EnableResourceNameDnsARecord": false,
+                "EnableResourceNameDnsAAAARecord": false
+            },
+            "BlockPublicAccessStates": {
+                "InternetGatewayBlockMode": "off"
+            },
+            "SubnetId": "subnet-0bd15f22ae57da750",
+            "State": "available",
+            "VpcId": "vpc-02b1afd8fbd5c34eb",
+            "CidrBlock": "10.0.1.0/24",
+            "AvailableIpAddressCount": 250,
+            "AvailabilityZone": "eu-north-1a",
+            "DefaultForAz": false,
+            "MapPublicIpOnLaunch": true
+        }
+    ]
+}

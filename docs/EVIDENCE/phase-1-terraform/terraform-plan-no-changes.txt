@@ -1,0 +1,16 @@
+data.aws_availability_zones.available: Reading...
+data.aws_ami.amazon_linux: Reading...
+aws_vpc.main_network: Refreshing state... [id=vpc-02b1afd8fbd5c34eb]
+data.aws_availability_zones.available: Read complete after 1s [id=eu-north-1]
+data.aws_ami.amazon_linux: Read complete after 1s [id=ami-02cb733bc28dbabb2]
+aws_internet_gateway.gateway: Refreshing state... [id=igw-00eabf81697349144]
+aws_subnet.public_subnet: Refreshing state... [id=subnet-0bd15f22ae57da750]
+aws_security_group.finpulze_sg: Refreshing state... [id=sg-03939c302cdde12cd]
+aws_route_table.public_route: Refreshing state... [id=rtb-04cd9374802bb5c76]
+aws_instance.finpulze_server: Refreshing state... [id=i-063c1de4f966fbb32]
+aws_route_table_association.public_association: Refreshing state... [id=rtbassoc-0dad48a0f6130e894]
+
+No changes. Your infrastructure matches the configuration.
+
+Terraform has compared your real infrastructure against your configuration
+and found no differences, so no changes are needed.

@@ -1,0 +1,41 @@
+{
+    "RouteTables": [
+        {
+            "Associations": [
+                {
+                    "Main": false,
+                    "RouteTableAssociationId": "rtbassoc-0dad48a0f6130e894",
+                    "RouteTableId": "rtb-04cd9374802bb5c76",
+                    "SubnetId": "subnet-0bd15f22ae57da750",
+                    "AssociationState": {
+                        "State": "associated"
+                    }
+                }
+            ],
+            "PropagatingVgws": [],
+            "RouteTableId": "rtb-04cd9374802bb5c76",
+            "Routes": [
+                {
+                    "DestinationCidrBlock": "10.0.0.0/16",
+                    "GatewayId": "local",
+                    "Origin": "CreateRouteTable",
+                    "State": "active"
+                },
+                {
+                    "DestinationCidrBlock": "0.0.0.0/0",
+                    "GatewayId": "igw-00eabf81697349144",
+                    "Origin": "CreateRoute",
+                    "State": "active"
+                }
+            ],
+            "Tags": [
+                {
+                    "Key": "Name",
+                    "Value": "finpulze-public-route"
+                }
+            ],
+            "VpcId": "vpc-02b1afd8fbd5c34eb",
+            "OwnerId": "[REDACTED_AWS_ACCOUNT_ID]"
+        }
+    ]
+}

@@ -26,16 +26,11 @@ resource "aws_vpc" "main_network" {
   }
 }
 
-# 2. Get an available Availability Zone
-data "aws_availability_zones" "available" {
-  state = "available"
-}
-
 # 3. Create a public subnet
 resource "aws_subnet" "public_subnet" {
   vpc_id                  = aws_vpc.main_network.id
   cidr_block              = "10.0.1.0/24"
-  availability_zone       = data.aws_availability_zones.available.names[0]
+  availability_zone       = "eu-north-1a"
   map_public_ip_on_launch = true
 
   tags = {
@@ -107,6 +102,7 @@ resource "aws_security_group" "finpulze_sg" {
 
   # Outbound traffic
   egress {
+    description = "Allow outbound traffic for application and system dependencies"
     from_port   = 0
     to_port     = 0
     protocol    = "-1"
@@ -120,24 +116,15 @@ resource "aws_security_group" "finpulze_sg" {
 
 # 8. Find the latest Amazon Linux 2023 image
 data "aws_ami" "amazon_linux" {
-  most_recent = true
+  most_recent = false
   owners      = ["amazon"]
 
   filter {
-    name   = "name"
-    values = ["al2023-ami-2023.*-x86_64"]
-  }
-
-  filter {
-    name   = "architecture"
-    values = ["x86_64"]
-  }
-
-  filter {
-    name   = "virtualization-type"
-    values = ["hvm"]
+    name   = "image-id"
+    values = ["ami-02cb733bc28dbabb2"]
   }
 }
+
 
 # 9. Provision EC2 instance
 resource "aws_instance" "finpulze_server" {
@@ -146,6 +133,10 @@ resource "aws_instance" "finpulze_server" {
   subnet_id              = aws_subnet.public_subnet.id
   vpc_security_group_ids = [aws_security_group.finpulze_sg.id]
   key_name               = var.key_name
+  metadata_options {
+    http_endpoint = "enabled"
+    http_tokens   = "required"
+  }
 
   tags = {
     Name      = "finpulze-ec2-server"

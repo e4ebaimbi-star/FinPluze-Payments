@@ -1,0 +1,25 @@
+FinPulze Payments — Phase 2 Evidence
+Date: 2026-12-15
+
+1. Docker image build
+Command:
+docker build -f app/Dockerfile -t finpulze-api:test app
+
+Result: SUCCESS
+Image: finpulze-api:test
+Build context transferred: 41.96 kB
+Dependencies installed and application files copied successfully.
+The non-root appuser account was created.
+
+2. Environment file exclusion
+Verification command:
+docker run --rm --entrypoint sh finpulze-api:test -c 'if [ -f /app/.env ]; then echo "WARNING: .env exists in image"; else echo "PASS: .env is not present in image"; fi'
+
+Result:
+PASS: .env is not present in image
+
+Conclusion:
+The Docker build completed successfully, and direct inspection confirmed that app/.env was not included at /app/.env in the resulting image.
+
+Note:
+This verifies the environment file exclusion. It does not constitute a complete secrets scan of the image.

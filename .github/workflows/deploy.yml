@@ -1,0 +1,88 @@
+name: Deploy FinPluze to EC2
+
+on:
+  push:
+    branches:
+      - main
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: finpluze-ec2-deploy
+  cancel-in-progress: false
+
+jobs:
+  transfer:
+    name: Securely transfer application to EC2
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+
+    env:
+      EC2_HOST: ${{ secrets.EC2_HOST }}
+      EC2_USER: ${{ secrets.EC2_USER }}
+      EC2_SSH_PRIVATE_KEY: ${{ secrets.EC2_SSH_PRIVATE_KEY }}
+      EC2_KNOWN_HOSTS: ${{ secrets.EC2_KNOWN_HOSTS }}
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Validate secrets and prepare SSH
+        shell: bash
+        run: |
+          set -euo pipefail
+
+          : "${EC2_HOST:?Missing EC2_HOST secret}"
+          : "${EC2_USER:?Missing EC2_USER secret}"
+          : "${EC2_SSH_PRIVATE_KEY:?Missing EC2_SSH_PRIVATE_KEY secret}"
+          : "${EC2_KNOWN_HOSTS:?Missing EC2_KNOWN_HOSTS secret}"
+
+          install -m 700 -d "$HOME/.ssh"
+
+          KEY_FILE="$HOME/.ssh/finpulze_ec2"
+
+          printf '%s\n' "$EC2_SSH_PRIVATE_KEY" > "$KEY_FILE"
+          chmod 600 "$KEY_FILE"
+
+          printf '%s\n' "$EC2_KNOWN_HOSTS" > "$HOME/.ssh/known_hosts"
+          chmod 600 "$HOME/.ssh/known_hosts"
+
+          ssh-keygen -y -f "$KEY_FILE" > /dev/null
+
+      - name: Package application
+        shell: bash
+        run: |
+          set -euo pipefail
+
+          tar -czf "$RUNNER_TEMP/finpulze-app.tar.gz" \
+            --exclude='app/.env' \
+            --exclude='app/.env.*' \
+            --exclude='app/__pycache__' \
+            --exclude='app/.pytest_cache' \
+            --exclude='app/.venv' \
+            -C "$GITHUB_WORKSPACE" app
+
+          test -s "$RUNNER_TEMP/finpulze-app.tar.gz"
+
+      - name: Transfer application to EC2
+        shell: bash
+        run: |
+          set -euo pipefail
+
+          KEY_FILE="$HOME/.ssh/finpulze_ec2"
+          SSH_OPTIONS=(
+            -i "$KEY_FILE"
+            -o BatchMode=yes
+            -o StrictHostKeyChecking=yes
+            -o UserKnownHostsFile="$HOME/.ssh/known_hosts"
+          )
+
+          ssh "${SSH_OPTIONS[@]}" \
+            "$EC2_USER@$EC2_HOST" \
+            'mkdir -p "$HOME/finpulze-deploy"'
+
+          scp "${SSH_OPTIONS[@]}" \
+            "$RUNNER_TEMP/finpulze-app.tar.gz" \
+            "$EC2_USER@$EC2_HOST:~/finpulze-deploy/finpulze-app.tar.gz"

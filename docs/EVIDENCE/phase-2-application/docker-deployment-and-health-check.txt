@@ -1,0 +1,45 @@
+PHASE 2 — DOCKER APPLICATION DEPLOYMENT
+
+API image:
+finpulze-api:test
+
+PostgreSQL image:
+postgres:16-alpine
+
+Containers:
+finpulze-api
+finpulze-postgres
+
+Docker network:
+finpulze-network
+
+Persistent volume:
+finpulze_postgres_data
+
+Port bindings:
+API: 127.0.0.1:8000 -> 8000
+PostgreSQL: 127.0.0.1:5432 -> 5432
+
+Verification:
+- PostgreSQL health status: healthy
+- Database authentication: successful
+- Database: test_db
+- Database user: test_user
+- SQLAlchemy database table initialization: successful
+- API container: running
+- API health endpoint: HTTP 200
+- Application status: healthy
+
+Health endpoint response:
+{"status":"healthy","service":"finpulze-engine","secrets_injected":true}
+
+Security observations:
+- API and PostgreSQL use a dedicated Docker bridge network.
+- Host ports are bound to localhost.
+- Database credentials are stored outside the Docker image.
+- Deployment environment files are excluded by .gitignore.
+- API image runs as a non-root user.
+
+Limitations:
+- Health endpoint does not verify live payment gateway connectivity.
+- Application authentication and transaction functionality still require testing.
