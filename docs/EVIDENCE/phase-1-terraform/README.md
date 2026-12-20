@@ -56,7 +56,52 @@ Never include private keys, credentials, environment files or Terraform state fi
 
 - Foundational AWS infrastructure provisioning completed.
 - Terraform formatting and validation passed.
-- Checkov scanning completed; remaining findings are under review.
-- Terrascan scanning remains outstanding.
+- Checkov, Terrascan and Trivy scanning completed locally; findings remain under review.
 - S3 and CloudWatch provisioning remain outstanding.
 - Evidence collection and security review are ongoing.
+
+## Terrascan Security Scan
+
+Terrascan v1.19.9 was used to scan the Terraform configuration in the `infra/` directory.
+
+**Scan results:**
+- Policies validated: 144
+- Policy violations: 5
+- High severity: 2
+- Low severity: 3
+- Medium severity: 0
+
+**Report:** `terrascan-report.json`
+
+The findings included:
+- EC2 detailed monitoring not enabled.
+- VPC Flow Logs not enabled.
+- Public HTTP and HTTPS ingress rules.
+- An SSH access finding requiring review against the configured `admin_cidr` restriction.
+
+These findings have been recorded for security review. Public HTTP/HTTPS access may be intentional for the web application, while monitoring and flow logging have potential cost implications. No infrastructure changes were made as part of this scan.
+
+**Tool maintenance note:** Terrascan v1.19.9 is archived and no longer actively maintained. Its results are retained as project evidence; a maintained alternative should be considered for future scanning.
+
+## Trivy Infrastructure Security Scan
+
+Trivy v0.77.0 was used to scan the Terraform configuration in the `infra/` directory.
+
+**Scan results:**
+- Misconfigurations detected: 6
+- Critical: 1
+- High: 3
+- Medium: 1
+- Low: 1
+
+**Report:** `trivy-report.json`
+
+The findings covered unrestricted security group egress, root block device encryption, public IP assignment, IMDSv2 token configuration, missing security group rule descriptions, and disabled VPC Flow Logs.
+
+Some findings require contextual review. In particular, public IP assignment supports the current public web-server architecture, while unrestricted egress, encryption configuration, and network logging require further assessment.
+
+The scanner also reported that values for `admin_cidr` and `key_name` were unavailable during static evaluation. This limitation should be considered when interpreting the results.
+
+No Terraform infrastructure changes were made during this scan.
+
+The IMDSv2-related finding requires additional review because the Terraform configuration specifies `HttpTokens = "required"`. The scanner result should be reconciled against the actual resource configuration before classifying it as an unresolved security weakness.

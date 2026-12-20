@@ -1,0 +1,43 @@
+FINPULZE PAYMENTS — CI SECURITY VALIDATION
+
+Date: 20 December 2026
+
+Workflow:
+.github/workflows/deploy.yml
+
+LOCAL VALIDATION RESULTS
+
+1. Actionlint
+   Tool version: 1.7.12
+   Result: PASS — no workflow errors reported.
+
+2. YAML syntax
+   Result: PASS — YAML syntax valid.
+
+3. Gitleaks
+   Action: gitleaks/gitleaks-action
+   Version: v3.0.0
+   Result: Integrated into the security job.
+   Local Git history scan: No leaks found.
+   Local working-tree scan: No leaks found.
+
+4. Zizmor
+   Action: zizmorcore/zizmor-action
+   CLI version: 1.33.1
+   Result: Integrated into the security job.
+   Local audit: No unsuppressed findings.
+   Qualification: Offline mode; 4 findings suppressed.
+
+5. Trivy
+   Result: Existing Terraform configuration scan retained.
+   Report artifact: finpulze-trivy-report.
+
+WORKFLOW DEPENDENCY
+
+The EC2 transfer job depends on successful completion of the security job.
+
+IMPORTANT LIMITATION
+
+These are local validation results. The updated workflow has not yet been verified through a hosted GitHub Actions execution.
+
+Trivy currently records findings without failing the job based on its findings.

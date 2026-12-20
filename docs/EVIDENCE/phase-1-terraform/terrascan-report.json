@@ -1,0 +1,82 @@
+﻿{
+  "results": {
+    "violations": [
+      {
+        "rule_name": "port80OpenToInternet",
+        "description": "Security Groups - Unrestricted Specific Ports - (HTTP,80)",
+        "rule_id": "AC_AWS_0228",
+        "severity": "HIGH",
+        "category": "Infrastructure Security",
+        "resource_name": "finpulze_sg",
+        "resource_type": "aws_security_group",
+        "module_name": "root",
+        "file": "main.tf",
+        "plan_root": ".\\",
+        "line": 71
+      },
+      {
+        "rule_name": "detailedMonitoringEnabledInstance",
+        "description": "Ensure that detailed monitoring is enabled for EC2 instances.",
+        "rule_id": "AC_AWS_0480",
+        "severity": "HIGH",
+        "category": "Logging and Monitoring",
+        "resource_name": "finpulze_server",
+        "resource_type": "aws_instance",
+        "module_name": "root",
+        "file": "main.tf",
+        "plan_root": ".\\",
+        "line": 130
+      },
+      {
+        "rule_name": "port443OpenToInternet",
+        "description": "Security Groups - Unrestricted Specific Ports - (HTTPS,443)",
+        "rule_id": "AC_AWS_0229",
+        "severity": "LOW",
+        "category": "Infrastructure Security",
+        "resource_name": "finpulze_sg",
+        "resource_type": "aws_security_group",
+        "module_name": "root",
+        "file": "main.tf",
+        "plan_root": ".\\",
+        "line": 71
+      },
+      {
+        "rule_name": "port22AlbNetworkPortSecurityPublicScope",
+        "description": "Ensure SSH (TCP,22) is not accessible by a public CIDR block range",
+        "rule_id": "AC_AWS_0319",
+        "severity": "LOW",
+        "category": "Infrastructure Security",
+        "resource_name": "finpulze_sg",
+        "resource_type": "aws_security_group",
+        "module_name": "root",
+        "file": "main.tf",
+        "plan_root": ".\\",
+        "line": 71
+      },
+      {
+        "rule_name": "vpcFlowLogsNotEnabled",
+        "description": "Ensure VPC flow logging is enabled in all VPCs",
+        "rule_id": "AC_AWS_0369",
+        "severity": "LOW",
+        "category": "Logging and Monitoring",
+        "resource_name": "main_network",
+        "resource_type": "aws_vpc",
+        "module_name": "root",
+        "file": "main.tf",
+        "plan_root": ".\\",
+        "line": 18
+      }
+    ],
+    "skipped_violations": null,
+    "scan_summary": {
+      "file/folder": "C:\\Users\\PC\\Internship\\FinPluze-Payments\\infra",
+      "iac_type": "terraform",
+      "scanned_at": "2026-12-19 09:43:28.4751173 +0000 UTC",
+      "policies_validated": 144,
+      "violated_policies": 5,
+      "low": 3,
+      "medium": 0,
+      "high": 2
+    }
+  }
+}

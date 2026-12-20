@@ -96,17 +96,27 @@ Checkov Terraform scans have been executed at multiple stages:
 
 The latest recorded scan reported 12 passed checks and 9 failed checks. Remaining findings require further assessment and remediation where appropriate.
 
-Terrascan scanning remains outstanding.
+Terrascan v1.19.9 scanning has been completed locally. The scan validated 144 policies and reported 5 violations (2 High and 3 Low). See `phase-1-terraform/terrascan-report.json`. Terrascan is archived and no longer actively maintained.
+
+### Trivy Infrastructure Security Scan
+
+- `phase-1-terraform/trivy-report.json` — Trivy v0.77.0 JSON report.
+- Terraform configuration scan completed with 6 findings:
+  - 1 Critical
+  - 3 High
+  - 1 Medium
+  - 1 Low
 
 ### Outstanding infrastructure work
 
 - Assess and address the remaining Checkov findings.
-- Execute and document Terrascan scanning.
+- Review and assess the remaining Terrascan findings.
 - Provision and verify S3 resources.
 - Provision and verify CloudWatch resources.
 - Regional EBS default encryption was enabled; the existing EC2 root volume remained unencrypted.
+- Actual hosted GitHub Actions execution.
 
-**Current status:** Foundational VPC, subnet, routing, security group, and EC2 infrastructure provisioned. Terraform validation passed. Checkov scanning completed, with outstanding findings under review. Terrascan, S3 and CloudWatch work remains outstanding.
+**Current status:** Foundational VPC, subnet, routing, security group, and EC2 infrastructure provisioned. Terraform validation passed. Checkov, Terrascan and Trivy scans completed locally, with findings requiring further assessment. S3 and CloudWatch work remains outstanding.
 
 ## 7. Phase 2 — Application and Container Deployment
 
@@ -143,7 +153,51 @@ Track:
 
 **Current status:** Pending implementation and verification.
 
-## 9. Phase 4 — CI/CD and DevSecOps
+## Phase 4: CI/CD Pipeline and Security
+
+**Objective:** Build a secure GitHub Actions workflow that validates application security before transferring application files to the EC2 server.
+
+### Completed locally
+
+- Created `.github/workflows/deploy.yml` with separate security and transfer jobs.
+- Configured workflow triggers for pushes to `main` and manual execution.
+- Integrated **Trivy** to scan Terraform infrastructure configuration.
+- Integrated **Gitleaks v3.0.0** to detect exposed secrets.
+- Integrated **Zizmor v0.9.0** with CLI version 1.33.1 to audit GitHub Actions workflow security.
+- Configured the EC2 transfer job to depend on successful completion of the security job.
+- Configured SSH key validation and strict host-key verification for secure file transfer.
+- Used `actionlint v1.7.12` to validate workflow structure.
+- Validated workflow YAML syntax.
+- Completed local Gitleaks Git-history and working-tree scans with no leaks found.
+- Completed local Zizmor audit with no unsuppressed findings. Four findings were suppressed; audit ran in offline mode.
+
+### Validation evidence
+
+Evidence is stored in `docs/EVIDENCE/phase-4-cicd-security/`:
+
+- `README.md` — Phase 4 implementation and validation summary.
+- `actionlint-validation.txt` — Actionlint validation result.
+- `zizmor-report.txt` — Local Zizmor audit output.
+- `gitleaks-git-history-report.json` — Redacted Git-history scan report.
+- `gitleaks-working-tree-report.json` — Redacted working-tree scan report.
+- `ci-security-validation.txt` — Consolidated local CI security validation results.
+
+### Outstanding work
+
+- Execute and verify the workflow through GitHub Actions.
+- Verify secure file transfer to EC2 when access and authorization are available.
+- Complete remote archive extraction and application deployment.
+- Implement container rebuild/restart and application health checks.
+- Verify the complete automated deployment process.
+
+### Important limitations
+
+- Local validation does not prove that the GitHub-hosted workflow executes successfully.
+- The current transfer job transfers an application archive; it does not yet perform a complete deployment.
+- Trivy is configured to record findings without failing the job based on its findings.
+- Zizmor's local audit ran in offline mode, with four findings suppressed.
+
+**Status:** Local workflow implementation and security-tool integration completed. Hosted CI execution and end-to-end deployment verification remain outstanding.
 
 **Evidence location:** `docs/EVIDENCE/phase-4-cicd-security/`
 
@@ -165,7 +219,16 @@ The `EC2_SSH_PRIVATE_KEY` repository secret has been configured. The remaining d
 
 The workflow currently performs secure code transfer only; remote extraction, Docker image rebuilding, container restart, and post-deployment health verification remain outstanding.
 
-Actionlint was identified as a suitable static validation tool for GitHub Actions workflows, but it was not installed or executed during this implementation.
+Actionlint v1.7.12 was installed and executed locally. Validation passed with no workflow errors reported. Evidence: `phase-4-cicd-security/actionlint-validation.txt`.
+
+Zizmor v1.33.1 was also executed locally. The latest scan reported no unsuppressed findings, with four findings suppressed. The scan ran in offline mode, so some audits were unavailable. Evidence: `phase-4-cicd-security/zizmor-report.txt`.
+
+Third-party workflow actions have been pinned to full commit SHAs, and `persist-credentials: false` has been configured for both checkout steps.
+
+- Gitleaks v8.30.1 installed.
+- Git history scan: 4 commits, no leaks found.
+- Working-tree scan: approximately 18.04 MB, no leaks found.
+- Both reports generated with 100% redaction.
 
 ## 10. Daily Implementation Records
 
@@ -185,6 +248,11 @@ Each record should contain:
 - AWS cost considerations.
 - Evidence filenames and locations.
 - Outstanding issues and next steps.
+- `phase-4-cicd-security/actionlint-validation.txt` — Local workflow validation result.
+- `phase-4-cicd-security/zizmor-report.txt` — Local GitHub Actions security analysis.
+- `phase-4-cicd-security/gitleaks-git-history-report.json`
+- `phase-4-cicd-security/gitleaks-working-tree-report.json`
+- `phase-4-cicd-security/README.md` — Phase 4 evidence documentation.
 
 ## 11. Submission and Security Review
 
