@@ -4,7 +4,15 @@ on:
   push:
     branches:
       - main
+      - feature/terraform-provisioning
+
   workflow_dispatch:
+    inputs:
+      deploy_to_ec2:
+        description: 'Approve transfer of the application archive to EC2'
+        required: true
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -59,6 +67,7 @@ jobs:
   transfer:
     name: Securely transfer application to EC2
     needs: security
+    if: github.event_name == 'workflow_dispatch' && inputs.deploy_to_ec2 == true
     runs-on: ubuntu-latest
     timeout-minutes: 10
 
