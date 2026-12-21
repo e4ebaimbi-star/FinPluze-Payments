@@ -1,0 +1,23 @@
+FinPluze Payments — EC2 Secure Transfer Status
+
+Configured in GitHub Actions:
+- A dedicated secure transfer job exists.
+- SSH authentication references EC2_SSH_PRIVATE_KEY.
+- SSH private key permissions are restricted to 600.
+- StrictHostKeyChecking is enabled.
+- The workflow references EC2_KNOWN_HOSTS for host verification.
+- Application packaging excludes environment files and local cache directories.
+- SCP transfer to the EC2 deployment directory is configured.
+
+Pending:
+- Configure EC2_HOST, EC2_USER and EC2_KNOWN_HOSTS GitHub Secrets.
+- Verify the EC2 host key and instance connectivity with the account owner.
+- Perform an authorized end-to-end transfer test.
+- Review and implement the requirement for transfer on every push.
+
+Safety:
+- No EC2 connection or deployment was attempted.
+- No AWS resources were modified.
+- The transfer job remains gated behind manual workflow approval.
+
+Result: Secure transfer workflow configured; end-to-end transfer and automatic push-triggered transfer remain pending.
