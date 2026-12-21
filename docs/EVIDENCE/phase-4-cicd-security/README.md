@@ -8,13 +8,14 @@ The GitHub Actions workflow is located at:
 
 `.github/workflows/deploy.yml`
 
-It automates security checks and securely transfers the application archive to the EC2 instance.
+It automates security checks and provides a gated mechanism for securely transferring the application archive to the EC2 instance.
 
 ## 2. GitHub Actions Workflow
 
 The workflow is configured to run on:
 
 - Pushes to the `main` branch.
+- Pushes to the `feature/terraform-provisioning` branch.
 - Manual execution through `workflow_dispatch`.
 
 The workflow contains two jobs:
@@ -29,12 +30,12 @@ The security job performs three security checks:
 - Pinned to a full commit SHA.
 - Uses a full Git history checkout.
 - Scans repository content for exposed secrets.
-- Configured to run before the EC2 transfer job.
+- Runs before the EC2 transfer job.
 
 **Zizmor – GitHub Actions Security Audit**
 - Action: `zizmorcore/zizmor-action`
 - Action version: v0.9.0
-- CLI version: 1.33.1
+- Hosted CLI version: 1.33.0
 - Pinned to a full commit SHA.
 - Audits the workflow for GitHub Actions security weaknesses.
 - Advanced Security upload disabled.
@@ -44,7 +45,7 @@ The security job performs three security checks:
 - Version: v0.36.0
 - Scans Terraform configuration in the `infra` directory.
 - Generates a JSON report.
-- Uploads the report as a GitHub Actions artifact.
+- Uploads the report as a GitHub Actions artifact when the report exists.
 - Artifact retention: 30 days.
 
 Note: Trivy currently uses `exit-code: '0'`. Findings are recorded but do not independently block the transfer job.
@@ -53,7 +54,9 @@ Note: Trivy currently uses `exit-code: '0'`. Findings are recorded but do not in
 
 The transfer job depends on successful completion of the security job.
 
-It performs the following operations:
+It is gated by a manual workflow dispatch and requires `deploy_to_ec2` to be explicitly set to `true`.
+
+It performs the following operations when authorized:
 
 1. Checks out the repository.
 2. Validates the required EC2 secrets.
@@ -96,7 +99,7 @@ Evidence:
 
 ### Zizmor
 
-- Version: 1.33.1
+- Local version: 1.33.1
 - Result: No unsuppressed findings.
 - Four findings suppressed.
 - Offline mode warning reported.
@@ -108,7 +111,7 @@ Evidence:
 
 ## 4. CI Security Validation Evidence
 
-The latest workflow was validated locally after integrating Gitleaks and Zizmor.
+The workflow was validated locally after integrating Gitleaks and Zizmor.
 
 Evidence:
 - `ci-security-validation.txt`
@@ -121,7 +124,34 @@ The validation confirmed:
 - Trivy scanning remained configured.
 - The transfer job depends on the security job.
 
-## 5. Evidence Files
+## 5. Hosted GitHub Actions Validation
+
+**Result: SUCCESS**
+
+The updated workflow was executed successfully on GitHub Actions.
+
+Execution details:
+
+- Workflow: Deploy FinPluze to EC2
+- Branch: `feature/terraform-provisioning`
+- Commit: `6540201`
+- Date: 2026-12-21
+
+Job results:
+
+- Security: Successful.
+- Securely Transfer Application to EC2: Skipped.
+
+The transfer job was skipped as expected because the workflow was triggered by a branch push rather than an approved manual workflow dispatch.
+
+**Deployment status:** No EC2 transfer or deployment was performed.
+
+Evidence:
+- `github-actions-hosted-run.txt`
+
+This confirms that the hosted CI security workflow completed successfully. It does not establish that the application has been deployed to EC2.
+
+## 6. Evidence Files
 
 | Evidence file | Description |
 |---|---|
@@ -130,22 +160,22 @@ The validation confirmed:
 | `zizmor-report.txt` | Local Zizmor audit |
 | `gitleaks-git-history-report.json` | Git history scan report |
 | `gitleaks-working-tree-report.json` | Working-tree scan report |
-| `ci-security-validation.txt` | Latest CI workflow validation |
-| `github-actions-secure-transfer-workflow.txt` | Workflow evidence |
+| `ci-security-validation.txt` | Local CI workflow validation |
+| `github-actions-secure-transfer-workflow.txt` | Workflow configuration evidence |
+| `github-actions-hosted-run.txt` | Successful hosted GitHub Actions execution |
 
-## 6. Outstanding Tasks
+## 7. Outstanding Tasks
 
 The following tasks remain outstanding:
 
-- Execute the updated workflow on GitHub Actions.
-- Review the hosted Gitleaks, Zizmor and Trivy results.
 - Assess remaining Terraform security findings.
-- Complete the EC2 deployment process.
+- Obtain the necessary authorization before any live EC2 transfer.
+- Verify required GitHub repository secrets and EC2 connectivity before live transfer.
+- Complete the EC2 application deployment process.
 - Implement application extraction, Docker rebuild and container restart steps.
 - Add deployment health checks.
-- Verify all required GitHub repository secrets and EC2 connectivity before live transfer.
 
-## 7. Current Phase Status
+## 8. Current Phase Status
 
 **Completed locally:**
 - GitHub Actions workflow configuration.
@@ -157,13 +187,18 @@ The following tasks remain outstanding:
 - Trivy Terraform scan configuration.
 - Secure SSH/SCP transfer configuration.
 
-**Not yet verified:**
-- Hosted GitHub Actions execution.
-- Live EC2 transfer through the updated workflow.
+**Verified on GitHub Actions:**
+- Hosted workflow execution succeeded.
+- Security job completed successfully.
+- EC2 transfer job was correctly skipped on a push event.
+
+**Not yet completed:**
+- Live EC2 transfer.
 - Complete automated application deployment.
+- Deployment health checks.
 
-## 8. Evidence Integrity
+## 9. Evidence Integrity
 
-All evidence in this directory represents actual local tool outputs or documented workflow configuration.
+All evidence in this directory represents actual local tool outputs, documented workflow configuration, or verified hosted workflow results.
 
-Local validation does not establish that the GitHub-hosted workflow has executed successfully. Outstanding tasks are explicitly separated from completed work.
+Local validation and successful hosted CI execution do not establish that the application has been deployed. Outstanding tasks are explicitly separated from completed work.
