@@ -1,0 +1,15 @@
+FinPluze Payments — Application Archive Security Test
+
+Test:
+- Created a local application archive using the GitHub Actions packaging exclusions.
+- Inspected the archive contents.
+- Confirmed that the nested app/app/.env file was not included.
+- Checked for environment files using tar archive listing and grep.
+
+Result:
+PASS — No environment files found in the application archive.
+
+Scope:
+- Local packaging test only.
+- No EC2 connection or transfer was performed.
+- No AWS resources were modified.
