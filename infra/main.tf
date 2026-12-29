@@ -133,6 +133,9 @@ resource "aws_instance" "finpulze_server" {
   subnet_id              = aws_subnet.public_subnet.id
   vpc_security_group_ids = [aws_security_group.finpulze_sg.id]
   key_name               = var.key_name
+  iam_instance_profile   = aws_iam_instance_profile.finpulze_profile.name
+  user_data              = file("${path.module}/user_data.sh")
+
   metadata_options {
     http_endpoint = "enabled"
     http_tokens   = "required"
@@ -144,3 +147,107 @@ resource "aws_instance" "finpulze_server" {
   }
 }
 
+#10 CloudWatch alarm for high EC2 CPU utilization
+resource "aws_cloudwatch_metric_alarm" "ec2_cpu_high" {
+  alarm_name          = "finpulze-ec2-high-cpu"
+  comparison_operator = "GreaterThanThreshold"
+  evaluation_periods  = 2
+  metric_name         = "CPUUtilization"
+  namespace           = "AWS/EC2"
+  period              = 300
+  statistic           = "Average"
+  threshold           = 80
+  alarm_description   = "Triggers when EC2 average CPU utilization exceeds 80% for two consecutive evaluation periods."
+
+  dimensions = {
+    InstanceId = aws_instance.finpulze_server.id
+  }
+
+  treat_missing_data = "notBreaching"
+}
+
+# 11. S3 bucket for PostgreSQL backups
+resource "aws_s3_bucket" "finpulze_backups" {
+  bucket_prefix = "finpulze-postgres-backups-"
+
+  tags = {
+    Name      = "finpulze-postgres-backups"
+    ManagedBy = "Terraform"
+    Purpose   = "PostgreSQL backups"
+  }
+}
+
+# Enable bucket versioning
+resource "aws_s3_bucket_versioning" "backup_versioning" {
+  bucket = aws_s3_bucket.finpulze_backups.id
+
+  versioning_configuration {
+    status = "Enabled"
+  }
+}
+
+# Enable server-side encryption
+resource "aws_s3_bucket_server_side_encryption_configuration" "backup_encryption" {
+  bucket = aws_s3_bucket.finpulze_backups.id
+
+  rule {
+    apply_server_side_encryption_by_default {
+      sse_algorithm = "AES256"
+    }
+  }
+}
+
+# Block all public access
+resource "aws_s3_bucket_public_access_block" "backup_public_access" {
+  bucket = aws_s3_bucket.finpulze_backups.id
+
+  block_public_acls       = true
+  block_public_policy     = true
+  ignore_public_acls      = true
+  restrict_public_buckets = true
+}
+
+# 12. IAM role for EC2 to upload PostgreSQL backups to S3
+resource "aws_iam_role" "finpulze_ec2_role" {
+  name = "finpulze-ec2-s3-backup-role"
+
+  assume_role_policy = jsonencode({
+    Version = "2012-10-17"
+    Statement = [{
+      Effect = "Allow"
+      Principal = {
+        Service = "ec2.amazonaws.com"
+      }
+      Action = "sts:AssumeRole"
+    }]
+  })
+}
+
+# Allow EC2 to upload backup files to the FinPluze S3 bucket
+resource "aws_iam_role_policy" "finpulze_s3_backup_policy" {
+  name = "finpulze-s3-backup-policy"
+  role = aws_iam_role.finpulze_ec2_role.id
+
+  policy = jsonencode({
+    Version = "2012-10-17"
+    Statement = [{
+      Effect = "Allow"
+      Action = [
+        "s3:PutObject",
+        "s3:AbortMultipartUpload",
+        "s3:ListMultipartUploadParts"
+      ]
+      Resource = "${aws_s3_bucket.finpulze_backups.arn}/*"
+    }]
+  })
+}
+
+# EC2 instance profile
+resource "aws_iam_instance_profile" "finpulze_profile" {
+  name = "finpulze-ec2-instance-profile"
+  role = aws_iam_role.finpulze_ec2_role.name
+}
+output "backup_bucket_name" {
+  description = "Name of the FinPluze PostgreSQL backup bucket"
+  value       = aws_s3_bucket.finpulze_backups.bucket
+}

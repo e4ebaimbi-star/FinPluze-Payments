@@ -53,7 +53,7 @@ jobs:
           scan-ref: infra
           format: json
           output: trivy-report.json
-          exit-code: '0'
+          exit-code: '1'
 
       - name: Upload Trivy report
         if: always() && hashFiles('trivy-report.json') != ''
@@ -116,10 +116,8 @@ jobs:
             --exclude='app/__pycache__' \
             --exclude='app/.pytest_cache' \
             --exclude='app/.venv' \
-            -C "$GITHUB_WORKSPACE" app
-
+            -C "$GITHUB_WORKSPACE" app scripts
           test -s "$RUNNER_TEMP/finpulze-app.tar.gz"
-
       - name: Transfer application to EC2
         shell: bash
         run: |
@@ -140,3 +138,24 @@ jobs:
           scp "${SSH_OPTIONS[@]}" \
             "$RUNNER_TEMP/finpulze-app.tar.gz" \
             "$EC2_USER@$EC2_HOST:~/finpulze-deploy/finpulze-app.tar.gz"
+
+      - name: Extract and deploy application
+        shell: bash
+        run: |
+          set -euo pipefail
+
+          KEY_FILE="$HOME/.ssh/finpulze_ec2"
+          SSH_OPTIONS=(
+            -i "$KEY_FILE"
+            -o BatchMode=yes
+            -o StrictHostKeyChecking=yes
+            -o UserKnownHostsFile="$HOME/.ssh/known_hosts"
+          )
+
+          ssh "${SSH_OPTIONS[@]}" \
+            "$EC2_USER@$EC2_HOST" \
+            'set -euo pipefail
+             cd "$HOME/finpulze-deploy"
+             tar -xzf finpulze-app.tar.gz
+             chmod 700 scripts/deploy.sh
+             IMAGE_TAG=latest ./scripts/deploy.sh'
