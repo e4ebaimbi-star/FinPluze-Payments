@@ -101,11 +101,21 @@ resource "aws_security_group" "finpulze_sg" {
   }
 
   # Outbound traffic
+    # Allow outbound HTTP
   egress {
-    description = "Allow outbound traffic for application and system dependencies"
-    from_port   = 0
-    to_port     = 0
-    protocol    = "-1"
+    description = "Allow outbound HTTP traffic"
+    from_port   = 80
+    to_port     = 80
+    protocol    = "tcp"
+    cidr_blocks = ["0.0.0.0/0"]
+  }
+
+  # Allow outbound HTTPS
+  egress {
+    description = "Allow outbound HTTPS traffic"
+    from_port   = 443
+    to_port     = 443
+    protocol    = "tcp"
     cidr_blocks = ["0.0.0.0/0"]
   }
 
