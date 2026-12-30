@@ -67,6 +67,22 @@ resource "aws_route_table_association" "public_association" {
   route_table_id = aws_route_table.public_route.id
 }
 
+# S3 Gateway VPC Endpoint for private S3 access
+resource "aws_vpc_endpoint" "s3_gateway" {
+  vpc_id            = aws_vpc.main_network.id
+  service_name      = "com.amazonaws.eu-north-1.s3"
+  vpc_endpoint_type = "Gateway"
+  route_table_ids   = [aws_route_table.public_route.id]
+
+  tags = {
+    Name      = "finpulze-s3-gateway-endpoint"
+    ManagedBy = "Terraform"
+  }
+}
+data "aws_prefix_list" "s3" {
+  name = "com.amazonaws.eu-north-1.s3"
+}
+
 # 7. Create Security Group
 resource "aws_security_group" "finpulze_sg" {
   name        = "finpulze-security-group"
@@ -101,22 +117,13 @@ resource "aws_security_group" "finpulze_sg" {
   }
 
   # Outbound traffic
-    # Allow outbound HTTP
+  # Allow HTTPS access to Amazon S3 only
   egress {
-    description = "Allow outbound HTTP traffic"
-    from_port   = 80
-    to_port     = 80
-    protocol    = "tcp"
-    cidr_blocks = ["0.0.0.0/0"]
-  }
-
-  # Allow outbound HTTPS
-  egress {
-    description = "Allow outbound HTTPS traffic"
-    from_port   = 443
-    to_port     = 443
-    protocol    = "tcp"
-    cidr_blocks = ["0.0.0.0/0"]
+    description     = "HTTPS access to Amazon S3"
+    from_port       = 443
+    to_port         = 443
+    protocol        = "tcp"
+    prefix_list_ids = [data.aws_prefix_list.s3.id]
   }
 
   tags = {
@@ -145,6 +152,10 @@ resource "aws_instance" "finpulze_server" {
   key_name               = var.key_name
   iam_instance_profile   = aws_iam_instance_profile.finpulze_profile.name
   user_data              = file("${path.module}/user_data.sh")
+
+  root_block_device {
+    encrypted = true
+  }
 
   metadata_options {
     http_endpoint = "enabled"
