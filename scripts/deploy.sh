@@ -66,8 +66,14 @@ test -d "$APP_DIR" || exit 1
 chmod 600 "$ENV_FILE"
 
 # Build application image
-echo "Building application image..."
-docker build -t "$IMAGE_NAME" "$APP_DIR"
+echo "Loading prebuilt application image..."
+IMAGE_ARCHIVE="${DEPLOY_DIR}/finpulze-image.tar"
+test -s "$IMAGE_ARCHIVE" || {
+  echo "ERROR: Docker image archive is missing."
+  exit 1
+}
+docker load -i "$IMAGE_ARCHIVE"
+docker image inspect "$IMAGE_NAME" >/dev/null
 
 # Avoid overwriting an earlier rollback container
 if docker inspect "$PREVIOUS_CONTAINER" >/dev/null 2>&1; then

@@ -64,10 +64,42 @@ jobs:
           path: trivy-report.json
           if-no-files-found: error
           retention-days: 30
+  build_image:
+    name: Build FinPluze Docker image
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Build Docker image
+        run: |
+          docker build \
+            -t finpulze-api:${{ github.sha }} \
+            -t finpulze-api:latest \
+            ./app
+
+      - name: Save Docker image
+        run: |
+          docker save finpulze-api:${{ github.sha }} \
+            -o finpulze-image.tar
+          test -s finpulze-image.tar
+
+      - name: Upload Docker image artifact
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: finpulze-docker-image
+          path: finpulze-image.tar
+          if-no-files-found: error
+          retention-days: 1
+
 
   transfer:
     name: Securely transfer application to EC2
-    needs: security
+    needs: [security, build_image]
     if: github.event_name == 'workflow_dispatch' && inputs.deploy_to_ec2 == true
     runs-on: ubuntu-latest
     timeout-minutes: 10
@@ -83,6 +115,12 @@ jobs:
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+
+      - name: Download Docker image artifact
+        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        with:
+          name: finpulze-docker-image
+          path: ${{ runner.temp }}/finpulze-image
 
       - name: Validate secrets and prepare SSH
         shell: bash
@@ -139,6 +177,9 @@ jobs:
           scp "${SSH_OPTIONS[@]}" \
             "$RUNNER_TEMP/finpulze-app.tar.gz" \
             "$EC2_USER@$EC2_HOST:~/finpulze-deploy/finpulze-app.tar.gz"
+          scp "${SSH_OPTIONS[@]}" \
+            "$RUNNER_TEMP/finpulze-image/finpulze-image.tar" \
+            "$EC2_USER@$EC2_HOST:~/finpulze-deploy/finpulze-image.tar"
 
       - name: Extract and deploy application
         shell: bash
@@ -159,4 +200,4 @@ jobs:
              cd "$HOME/finpulze-deploy"
              tar -xzf finpulze-app.tar.gz
              chmod 700 scripts/deploy.sh
-             IMAGE_TAG=latest ./scripts/deploy.sh'
+             IMAGE_TAG='${{ github.sha }}' ./scripts/deploy.sh'
